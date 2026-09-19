@@ -1,0 +1,14 @@
+bangle_teleop:
+  ros__parameters:
+    # Required locally. Never commit the shared key.
+    watch_address: ""
+    key_file: ""
+    # Isolated by default. Explicitly route through the robot's command arbitration.
+    output_topic: /k9/teleop/cmd_vel
+    frame_id: base_link
+    # Match the deployed k9_drive_pkg controller limits when commissioning.
+    max_linear: 1.398918
+    max_angular: 1.3836973294
+    deadband_percent: 5
+    slow_scale: 1.0
+    timeout: 0.25

@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+build/
+install/
+log/
+*.egg-info/
+.venv/
+secrets/
+*.key
+k9teleop.key.json
+watch-key-upload.js
