@@ -1,17 +1,9 @@
-# K9 Bangle.js 2 teleoperation
+# K9 Bangle Watch 2 Joystick App
 
-- [Feature backlog](https://github.com/hopkira/k9_ros2_planning/blob/master/BACKLOG.md)
-- [Secure Bangle teleoperation: installation and commissioning](docs/BANGLE_TELEOP.md)
-- `k9_bangle_teleop/`: ROS2 Jazzy Python package for Ubuntu 24.04 on the Jetson.
-- `watch/`: Bangle.js 2 app and protocol module.
-- `reference/`: original supplied watch application, unchanged.
+This app is an upgrade of the previous joystick Bangle watch app that was used to control K9. The previous version was fundamentally insecure (very easy to monitor and reverse engineer commands) and interfaced with the old motor driver.  This new version interfaces directly with the supplied ROS2 node that issues TwistStamped velocity commands.
 
-The teleoperation implementation has local protocol and mocked watch tests. It has
-not yet been built with ROS2 Jazzy or commissioned on the actual watch/Jetson.
-Its default command topic is isolated from the motors until explicitly configured.
+The new app sends commands over an encrypted, authenticated Bluetooth connection rather than broadcasting them openly. Pairing is enabled only during a 60-second window selected on the Bangle watch, with movement disabled during pairing. The watch and Pi also share a private key: each connection starts with the watch proving possession of that key using HMAC-SHA256. The Pi then requests each joystick reading with a fresh challenge, and checks the returned challenge and sequence number to reject stale or duplicate commands. If valid responses stop for 250 milliseconds, the receiver sends zero velocity.  After a connection loss, you must release the joystick before movement can resume.
 
-## Origin
+The old 'fast' and 'slow' modes are now switched using a button press rather than a double tap.  The modes are now publish the same effective speeds as 'fast', but are subject to the acceleration and velocity limits imposed by the ROS2 RoboClaw controller.  The key difference now is between free movement (any arc) and constrained movement (forwards, backwards and spin left or right).
 
-Moved from `hopkira/k9_ros2_planning` commit `06f906a` into this dedicated
-implementation repository. Planning and feature decisions remain in the planning
-repository. The ROS2 package name remains `k9_bangle_teleop`.
+In addition to the safety measures above, the TwistStamped instructions are processed by a command multiplexer and collision monitor before being passed to the motor controller; basically applying the same safeguards to watch commands as when K9 is under autonomous control.
