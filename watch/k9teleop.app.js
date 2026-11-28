@@ -26,7 +26,7 @@ var slow_joy_img = {
   var held = false, ready = false, fast = false, forward = 0, right = 0;
   var sequence = 0, lastChallenge = 0, pairingUntil = 0, pin = "", menu = false;
 
-  var diagnostics = {writes: 0, ignored: 0, samples: 0, drags: 0, error: ""};
+  var diagnostics = {writes: 0, blocked: 0, locked: 0, insecure: 0, samples: 0, drags: 0, error: ""};
   function neutral() { held = false; forward = 0; right = 0; }
   function secure() {
     var s = NRF.getSecurityStatus();
@@ -64,10 +64,9 @@ var slow_joy_img = {
   }
   function handleRequest(event) {
     var challenge = new Uint8Array(event.data);
-    if (pairingUntil || menu || Bangle.isLocked() || !secure()) {
-      diagnostics.ignored++;
-      return;
-    }
+    if (pairingUntil || menu) { diagnostics.blocked++; return; }
+    if (Bangle.isLocked()) { diagnostics.locked++; return; }
+    if (!secure()) { diagnostics.insecure++; return; }
     if (challenge.length === 16) {
       // Expensive application authentication only once per connection.
       if (session) return;
@@ -136,7 +135,9 @@ var slow_joy_img = {
       },
       "Diagnostics": function () {
         E.showMessage("BLE writes " + diagnostics.writes +
-          "\nIgnored " + diagnostics.ignored +
+          "\nMenu/pairing " + diagnostics.blocked +
+          "\nWatch locked " + diagnostics.locked +
+          "\nLink not secure " + diagnostics.insecure +
           "\nSamples " + diagnostics.samples +
           "\nTouch events " + diagnostics.drags +
           "\n" + (diagnostics.error || "No request error"), "Diagnostics");
