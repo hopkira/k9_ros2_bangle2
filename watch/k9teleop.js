@@ -18,7 +18,11 @@ function concat(a, b) {
 }
 
 function fromHex(text) {
-  if (!/^[0-9a-fA-F]{64}$/.test(text)) throw new Error("Expected 32-byte key");
+  if (typeof text !== "string" || text.length !== 64) throw new Error("Expected 32-byte key");
+  var hex = "0123456789abcdefABCDEF";
+  for (var i = 0; i < text.length; i++) {
+    if (hex.indexOf(text[i]) < 0) throw new Error("Expected 32-byte key");
+  }
   var key = new Uint8Array(32);
   for (var i = 0; i < 32; i++) key[i] = parseInt(text.substr(i * 2, 2), 16);
   return key;

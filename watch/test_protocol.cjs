@@ -15,6 +15,11 @@ const context = {exports: {}, Uint8Array, DataView, Math, Error, parseInt,
 vm.runInNewContext(fs.readFileSync(__dirname + '/k9teleop.js', 'utf8'), context);
 const p = context.exports;
 const key = Uint8Array.from({length: 32}, (_, i) => i);
+const keyHex = Buffer.from(key).toString('hex').toUpperCase();
+assert.deepEqual(Buffer.from(p.fromHex(keyHex)), Buffer.from(key));
+assert.throws(() => p.fromHex(keyHex.slice(1)), /Expected 32-byte key/);
+assert.throws(() => p.fromHex('g' + keyHex.slice(1)), /Expected 32-byte key/);
+assert.throws(() => p.fromHex(null), /Expected 32-byte key/);
 const nonce = Uint8Array.from({length: 16}, (_, i) => i);
 const expected = crypto.createHmac('sha256', key).update('K9TELEOP1').update(nonce).digest();
 assert.deepEqual(Buffer.from(p.authenticate(key, nonce)), expected);
