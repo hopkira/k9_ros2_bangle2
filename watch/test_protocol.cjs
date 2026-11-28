@@ -46,11 +46,13 @@ assert.equal(diagonal.forward, -71);
 assert.equal(diagonal.right, 71);
 console.log('Watch protocol: HMAC vector, packet bytes, limits, axes, zero hashes per sample passed');
 // Exercise the actual app with a minimal firmware harness.
-let now = 1, secure = true, locked = false, updated = [], registered, button, shownMenu, shownMessage, wakes = 0;
+let now = 1, secure = true, locked = false, updated = [], registered, button, shownMenu, wakes = 0;
 const events = {}, bangleEvents = {};
 let joystickColor;
+const screenText = [];
 const display = new Proxy({
   setColor: color => { joystickColor = color; return display; },
+  drawString: value => { screenText.push(value); return display; },
 }, {get: (target, key) => target[key] || (() => display)});
 const firmwareModules = {
   k9teleop: p,
@@ -69,7 +71,7 @@ const app = {require: name => {
   Bangle: {setUI: value => {button = value.btn; bangleEvents.drag = value.drag;},
     isLocked: () => locked, setLCDTimeout: () => {}, setLocked: () => {},
     on: (name, fn) => {bangleEvents[name] = fn;}},
-  E: {showMessage: value => {shownMessage = value;}, showMenu: value => {shownMenu = value;}, on: () => {}},
+  E: {showMessage: () => {}, showMenu: value => {shownMenu = value;}, on: () => {}},
   setWatch: fn => {button = fn;}, setInterval: () => {}, load: () => {}};
 vm.runInNewContext(fs.readFileSync(__dirname + '/k9teleop.app.js', 'utf8'), app);
 assert.equal(joystickColor, '#666666');
@@ -102,8 +104,13 @@ assert.equal(updated.length, beforeLock);
 locked = false; button(); write(challenge);
 assert.equal(updated.length, beforeLock, 'menu must suppress motion responses');
 shownMenu.Diagnostics();
-assert.match(shownMessage, /BLE writes 8\nMenu\/pairing 1, locked 1\nInsecure 1\nMissing CEMB\nSamples 3, touch 2/);
+assert.deepEqual(screenText.slice(-7), [
+  'Diagnostics', 'BLE writes 8', 'Menu 1  Locked 1', 'Insecure 1  Missing CEMB',
+  'Samples 3  Touch 2', 'No request error', 'Button: back',
+]);
+assert.equal(shownMenu, undefined);
 button();
+assert.equal(shownMenu[''].title, 'K9 Joystick');
 shownMenu['Pair for 60s'](); write(challenge);
 assert.equal(wakes, 2);
 assert.equal(updated.length, beforeLock, 'pairing mode must suppress motion responses');

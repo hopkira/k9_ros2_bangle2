@@ -143,16 +143,23 @@ var slow_joy_img = {
         joystickUI();
       },
       "Diagnostics": function () {
-        var d = Object.assign({}, diagnostics);
-        E.showMessage("BLE writes " + d.writes +
-          "\nMenu/pairing " + d.blocked +
-          ", locked " + d.locked +
-          "\nInsecure " + d.insecure +
-          "\nMissing " + (d.security || "-") +
-          "\nSamples " + d.samples +
-          ", touch " + d.drags +
-          "\n" + (d.error || "No request error"), "Diagnostics");
+        var lines = [
+          "BLE writes " + diagnostics.writes,
+          "Menu " + diagnostics.blocked + "  Locked " + diagnostics.locked,
+          "Insecure " + diagnostics.insecure + "  Missing " + (diagnostics.security || "-"),
+          "Samples " + diagnostics.samples + "  Touch " + diagnostics.drags
+        ];
+        var error = diagnostics.error || "No request error";
+        E.showMenu();
         Bangle.setUI({mode: "custom", btn: openMenu});
+        g.reset().clear();
+        g.setFont("6x8", 2).setFontAlign(0, -1).drawString("Diagnostics", 88, 7);
+        g.setFont("6x8", 1).setFontAlign(-1, -1);
+        for (var i = 0; i < lines.length; i++) g.drawString(lines[i], 8, 37 + i * 16);
+        g.drawString(error.substr(0, 26), 8, 105);
+        if (error.length > 26) g.drawString(error.substr(26, 26), 8, 118);
+        g.drawString("Button: back", 8, 156);
+        g.flip();
       },
       "Exit": function () { NRF.disconnect(); load(); }
     });
