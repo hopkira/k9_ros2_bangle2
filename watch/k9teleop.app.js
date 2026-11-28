@@ -110,6 +110,8 @@ var slow_joy_img = {
   NRF.setServices(services, {uart: false});
   NRF.setAdvertising({}, {name: "K9 Teleop", showName: true, manufacturer: false,
     discoverable: true, connectable: true});
+  // setAdvertising configures the payload but does not wake sleeping Bluetooth.
+  NRF.wake();
   NRF.on("connect", function () { session = false; sequence = 0; ready = false; lastChallenge = 0; draw(); });
   NRF.on("disconnect", function () { session = false; ready = false; lastChallenge = 0; neutral(); draw(); });
   NRF.on("passkey", function (value) { if (pairingUntil) { pin = value; draw(); } });
@@ -137,6 +139,7 @@ var slow_joy_img = {
       "Free movement": {value: fast, onchange: function (v) { fast = v; }},
       "Pair for 60s": function () {
         pairingUntil = getTime() + 60; pin = ""; security(true);
+        NRF.wake();
         joystickUI();
       },
       "Diagnostics": function () {

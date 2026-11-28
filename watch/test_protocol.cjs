@@ -46,7 +46,7 @@ assert.equal(diagonal.forward, -71);
 assert.equal(diagonal.right, 71);
 console.log('Watch protocol: HMAC vector, packet bytes, limits, axes, zero hashes per sample passed');
 // Exercise the actual app with a minimal firmware harness.
-let now = 1, secure = true, locked = false, updated = [], registered, button, shownMenu, shownMessage;
+let now = 1, secure = true, locked = false, updated = [], registered, button, shownMenu, shownMessage, wakes = 0;
 const events = {}, bangleEvents = {};
 let joystickColor;
 const display = new Proxy({
@@ -64,7 +64,7 @@ const app = {require: name => {
   atob, Uint8Array, Math, getTime: () => now, g: display, BTN: 1,
   NRF: {getSecurityStatus: () => ({connected: secure, encrypted: secure, mitm_protected: secure, bonded: secure}),
     setSecurity: () => {}, setServices: value => {registered = value;},
-    updateServices: value => updated.push(value), setAdvertising: () => {},
+    updateServices: value => updated.push(value), setAdvertising: () => {}, wake: () => { wakes++; },
     disconnect: () => events.disconnect(), on: (name, fn) => {events[name] = fn;}},
   Bangle: {setUI: value => {button = value.btn; bangleEvents.drag = value.drag;},
     isLocked: () => locked, setLCDTimeout: () => {}, setLocked: () => {},
@@ -73,6 +73,7 @@ const app = {require: name => {
   setWatch: fn => {button = fn;}, setInterval: () => {}, load: () => {}};
 vm.runInNewContext(fs.readFileSync(__dirname + '/k9teleop.app.js', 'utf8'), app);
 assert.equal(joystickColor, '#666666');
+assert.equal(wakes, 1);
 const service = Object.keys(registered)[0];
 const challengeId = service.replace('0001', '0002');
 const commandId = service.replace('0001', '0003');
@@ -104,6 +105,7 @@ shownMenu.Diagnostics();
 assert.match(shownMessage, /BLE writes 8\nMenu\/pairing 1, locked 1\nInsecure 1\nMissing CEMB\nSamples 3, touch 2/);
 button();
 shownMenu['Pair for 60s'](); write(challenge);
+assert.equal(wakes, 2);
 assert.equal(updated.length, beforeLock, 'pairing mode must suppress motion responses');
 assert.equal(hashes, afterAuth, 'app must not hash on sample requests');
 console.log('Watch app: secure GATT, session-only hashing, release, lock, menu, pairing gates passed');
