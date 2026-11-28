@@ -26,11 +26,17 @@ var slow_joy_img = {
   var held = false, ready = false, fast = false, forward = 0, right = 0;
   var sequence = 0, lastChallenge = 0, pairingUntil = 0, pin = "", menu = false;
 
-  var diagnostics = {writes: 0, blocked: 0, locked: 0, insecure: 0, samples: 0, drags: 0, error: ""};
+  var diagnostics = {writes: 0, blocked: 0, locked: 0, insecure: 0, security: "", samples: 0, drags: 0, error: ""};
   function neutral() { held = false; forward = 0; right = 0; }
-  function secure() {
+  function secure(recordFailure) {
     var s = NRF.getSecurityStatus();
-    return s.connected && s.encrypted && s.mitm_protected && s.bonded;
+    var ok = s.connected && s.encrypted && s.mitm_protected && s.bonded;
+    if (!ok && recordFailure) {
+      diagnostics.security = (s.connected ? "" : "C") +
+        (s.encrypted ? "" : "E") + (s.mitm_protected ? "" : "M") +
+        (s.bonded ? "" : "B");
+    }
+    return ok;
   }
   function security(pair) {
     NRF.setSecurity({display: true, keyboard: false, mitm: true, lesc: true,
@@ -66,7 +72,7 @@ var slow_joy_img = {
     var challenge = new Uint8Array(event.data);
     if (pairingUntil || menu) { diagnostics.blocked++; return; }
     if (Bangle.isLocked()) { diagnostics.locked++; return; }
-    if (!secure()) { diagnostics.insecure++; return; }
+    if (!secure(true)) { diagnostics.insecure++; return; }
     if (challenge.length === 16) {
       // Expensive application authentication only once per connection.
       if (session) return;
@@ -134,13 +140,15 @@ var slow_joy_img = {
         joystickUI();
       },
       "Diagnostics": function () {
-        E.showMessage("BLE writes " + diagnostics.writes +
-          "\nMenu/pairing " + diagnostics.blocked +
-          "\nWatch locked " + diagnostics.locked +
-          "\nLink not secure " + diagnostics.insecure +
-          "\nSamples " + diagnostics.samples +
-          "\nTouch events " + diagnostics.drags +
-          "\n" + (diagnostics.error || "No request error"), "Diagnostics");
+        var d = Object.assign({}, diagnostics);
+        E.showMessage("BLE writes " + d.writes +
+          "\nMenu/pairing " + d.blocked +
+          ", locked " + d.locked +
+          "\nInsecure " + d.insecure +
+          "\nMissing " + (d.security || "-") +
+          "\nSamples " + d.samples +
+          ", touch " + d.drags +
+          "\n" + (d.error || "No request error"), "Diagnostics");
         Bangle.setUI({mode: "custom", btn: openMenu});
       },
       "Exit": function () { NRF.disconnect(); load(); }

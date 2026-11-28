@@ -101,7 +101,7 @@ assert.equal(updated.length, beforeLock);
 locked = false; button(); write(challenge);
 assert.equal(updated.length, beforeLock, 'menu must suppress motion responses');
 shownMenu.Diagnostics();
-assert.match(shownMessage, /BLE writes 8\nMenu\/pairing 1\nWatch locked 1\nLink not secure 1\nSamples 3\nTouch events 2/);
+assert.match(shownMessage, /BLE writes 8\nMenu\/pairing 1, locked 1\nInsecure 1\nMissing CEMB\nSamples 3, touch 2/);
 button();
 shownMenu['Pair for 60s'](); write(challenge);
 assert.equal(updated.length, beforeLock, 'pairing mode must suppress motion responses');
