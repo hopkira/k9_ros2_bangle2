@@ -35,12 +35,13 @@ jobs:
         run: |
           apt-get update
           rosdep update --rosdistro jazzy
-          rosdep install --from-paths k9_bangle_teleop --ignore-src --rosdistro jazzy -y
+          # ament_python is a build type handled by colcon, with no rosdep rule.
+          rosdep install --from-paths k9_bangle_teleop --ignore-src --rosdistro jazzy --skip-keys ament_python -y
       - name: Build and test package
         shell: bash
         run: |
           source /opt/ros/jazzy/setup.bash
           colcon build --base-paths k9_bangle_teleop
           source install/setup.bash
-          colcon test --base-paths k9_bangle_teleop --return-code-on-test-failure --event-handlers console_direct+
+          colcon test --base-paths k9_bangle_teleop --python-testing pytest --return-code-on-test-failure --event-handlers console_direct+
           colcon test-result --verbose
