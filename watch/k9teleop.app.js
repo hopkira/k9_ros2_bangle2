@@ -113,7 +113,21 @@ var slow_joy_img = {
   // setAdvertising configures the payload but does not wake sleeping Bluetooth.
   NRF.wake();
   NRF.on("connect", function () { session = false; sequence = 0; ready = false; lastChallenge = 0; draw(); });
-  NRF.on("disconnect", function () { session = false; ready = false; lastChallenge = 0; neutral(); draw(); });
+  var capturedDisconnect = false;
+  NRF.on("disconnect", function (reason) {
+    session = false; ready = false; lastChallenge = 0; neutral();
+    if (!capturedDisconnect && diagnostics.writes) {
+      capturedDisconnect = true;
+      try {
+        diagnostics.disconnect = reason;
+        diagnostics.freeBlocks = process.memory(false).free;
+        require("Storage").writeJSON("k9teleop.diag.json", diagnostics);
+      } catch (error) {
+        diagnostics.error = String(error);
+      }
+    }
+    draw();
+  });
   NRF.on("passkey", function (value) { if (pairingUntil) { pin = value; draw(); } });
   function drag(event) {
     diagnostics.drags++;

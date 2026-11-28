@@ -48,6 +48,7 @@ console.log('Watch protocol: HMAC vector, packet bytes, limits, axes, zero hashe
 // Exercise the actual app with a minimal firmware harness.
 let now = 1, secure = true, locked = false, updated = [], registered, button, shownMenu, wakes = 0;
 const events = {}, bangleEvents = {};
+const snapshots = [];
 let joystickColor;
 const screenText = [];
 const display = new Proxy({
@@ -56,13 +57,17 @@ const display = new Proxy({
 }, {get: (target, key) => target[key] || (() => display)});
 const firmwareModules = {
   k9teleop: p,
-  Storage: {readJSON: () => ({key: Buffer.from(key).toString('hex')})},
+  Storage: {
+    readJSON: () => ({key: Buffer.from(key).toString('hex')}),
+    writeJSON: (name, value) => { snapshots.push([name, JSON.parse(JSON.stringify(value))]); },
+  },
   heatshrink: {decompress: () => new ArrayBuffer(0)}, // Graphics are stubbed.
 };
 const app = {require: name => {
     assert.ok(Object.hasOwn(firmwareModules, name), 'Unexpected firmware module: ' + name);
     return firmwareModules[name];
   },
+  process: {memory: gc => { assert.equal(gc, false); return {free: 1234}; }},
   atob, Uint8Array, Math, getTime: () => now, g: display, BTN: 1,
   NRF: {getSecurityStatus: () => ({connected: secure, encrypted: secure, mitm_protected: secure, bonded: secure}),
     setSecurity: () => {}, setServices: value => {registered = value;},
@@ -115,4 +120,10 @@ shownMenu['Pair for 60s'](); write(challenge);
 assert.equal(wakes, 2);
 assert.equal(updated.length, beforeLock, 'pairing mode must suppress motion responses');
 assert.equal(hashes, afterAuth, 'app must not hash on sample requests');
+events.disconnect(19);
+events.disconnect(19);
+assert.deepEqual(snapshots, [['k9teleop.diag.json', {
+  writes: 9, blocked: 2, locked: 1, insecure: 1, security: 'CEMB',
+  samples: 3, drags: 2, error: '', disconnect: 19, freeBlocks: 1234,
+}]]);
 console.log('Watch app: secure GATT, session-only hashing, release, lock, menu, pairing gates passed');
