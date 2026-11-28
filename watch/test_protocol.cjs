@@ -48,7 +48,10 @@ console.log('Watch protocol: HMAC vector, packet bytes, limits, axes, zero hashe
 // Exercise the actual app with a minimal firmware harness.
 let now = 1, secure = true, locked = false, updated = [], registered, button, shownMenu;
 const events = {}, bangleEvents = {};
-const display = new Proxy({}, {get: () => () => display});
+let joystickColor;
+const display = new Proxy({
+  setColor: color => { joystickColor = color; return display; },
+}, {get: (target, key) => target[key] || (() => display)});
 const firmwareModules = {
   k9teleop: p,
   Storage: {readJSON: () => ({key: Buffer.from(key).toString('hex')})},
@@ -69,6 +72,7 @@ const app = {require: name => {
   E: {showMessage: () => {}, showMenu: value => {shownMenu = value;}, on: () => {}},
   setWatch: fn => {button = fn;}, setInterval: () => {}, load: () => {}};
 vm.runInNewContext(fs.readFileSync(__dirname + '/k9teleop.app.js', 'utf8'), app);
+assert.equal(joystickColor, '#666666');
 const service = Object.keys(registered)[0];
 const challengeId = service.replace('0001', '0002');
 const commandId = service.replace('0001', '0003');
@@ -84,12 +88,15 @@ const afterAuth = hashes;
 write(nonce); // Only one expensive proof per connection.
 assert.equal(hashes, afterAuth);
 write(challenge); // Released sample arms both ends.
+assert.equal(joystickColor, '#00ff00');
 bangleEvents.drag({b: 1, x: 87, y: 22});
 now += 0.1; write(challenge);
 assert.equal(updated.at(-1)[service][commandId].value[2], 100);
 bangleEvents.drag({b: 0}); now += 0.1; write(challenge);
 assert.equal(updated.at(-1)[service][commandId].value[2], 0);
-locked = true; const beforeLock = updated.length; write(challenge);
+locked = true; bangleEvents.lock(true);
+assert.equal(joystickColor, '#666666');
+const beforeLock = updated.length; write(challenge);
 assert.equal(updated.length, beforeLock);
 locked = false; button(); write(challenge);
 assert.equal(updated.length, beforeLock, 'menu must suppress motion responses');

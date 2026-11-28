@@ -1,1 +1,1 @@
-{"id":"k9teleop","name":"K9 Teleop","type":"app","src":"k9teleop.app.js","files":"k9teleop.info,k9teleop.app.js,k9teleop"}
+{"id":"k9teleop","name":"K9 Joystick","type":"app","src":"k9teleop.app.js","files":"k9teleop.info,k9teleop.app.js,k9teleop,k9teleop.img","icon":"k9teleop.img"}

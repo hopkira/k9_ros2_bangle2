@@ -38,8 +38,8 @@ var slow_joy_img = {
   function draw() {
     if (menu) return;
     g.reset().clear();
-    g.setFont("6x8", 2).setFontAlign(0, 0);
     if (pairingUntil) {
+      g.setFont("6x8", 2).setFontAlign(0, 0);
       g.drawString("PAIR WITH JETSON", 88, 35);
       g.drawString(pin || "Waiting...", 88, 85);
       g.setFont("6x8", 1).drawString("Motion disabled", 88, 130);
@@ -47,14 +47,10 @@ var slow_joy_img = {
     }
     // Original artwork and joystick travel, using the authenticated protocol axes.
     g.drawImage(fast ? fast_joy_img : slow_joy_img, 0, 0);
-    g.setColor(fast ? "#ff0000" : "#00ff00");
+    var joystickColor = "#666666";
+    if (ready) joystickColor = fast ? "#ff0000" : "#00ff00";
+    g.setColor(joystickColor);
     g.fillCircle(87 + right * 0.65, 87 - forward * 0.65, fast ? 20 : 10);
-    g.setColor("#000000").fillRect(0, 0, 175, 19).fillRect(0, 154, 175, 175);
-    g.setColor("#ffffff").setFont("6x8", 1).setFontAlign(0, 0);
-    g.drawString(fast ? "FREE MOVEMENT" : "AXIS MOVEMENT", 88, 9);
-    g.setColor(ready ? "#00ff00" : "#ff8000");
-    g.drawString(ready ? "Hold + drag to drive" : "Release / waiting for Jetson", 88, 160);
-    g.setColor("#ffffff").drawString("Button: menu", 88, 171);
   }
   function respond(event) {
     var challenge = new Uint8Array(event.data);
@@ -116,7 +112,7 @@ var slow_joy_img = {
   function openMenu() {
     neutral(); ready = false; menu = true;
     E.showMenu({
-      "": {title: "K9 teleop"},
+      "": {title: "K9 Joystick"},
       "< Back": joystickUI,
       "Free movement": {value: fast, onchange: function (v) { fast = v; }},
       "Pair for 60s": function () {
@@ -128,7 +124,9 @@ var slow_joy_img = {
   }
   Bangle.setLCDTimeout(0);
   Bangle.setLocked(false);
-  Bangle.on("lock", function (locked) { if (locked) { neutral(); ready = false; } });
+  Bangle.on("lock", function (locked) {
+    if (locked) { neutral(); ready = false; draw(); }
+  });
   E.on("kill", function () { neutral(); ready = false; security(false); NRF.disconnect(); });
   setInterval(function () {
     var now = getTime();

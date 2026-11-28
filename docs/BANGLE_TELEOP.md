@@ -91,9 +91,10 @@ after startup or loss; holding the joystick through a loss cannot resume movemen
    | `watch/k9teleop.js` | `k9teleop` |
    | `watch/k9teleop.app.js` | `k9teleop.app.js` |
    | `watch/k9teleop.info` | `k9teleop.info` |
+   | `watch/k9teleop.img` | `k9teleop.img` |
 
 5. Clear old bonds deliberately using the watch's Bluetooth settings before enrolment.
-   Disconnect the IDE, then open **K9 Teleop** from the watch launcher. The IDE cannot
+   Disconnect the IDE, then open **K9 Joystick** from the watch launcher. The IDE cannot
    access its BLE UART while this app is running. Exit via the button menu to return
    to normal apps; a watch restart is a recovery path if needed.
 
