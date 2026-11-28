@@ -44,9 +44,16 @@ console.log('Watch protocol: HMAC vector, packet bytes, limits, axes, zero hashe
 let now = 1, secure = true, locked = false, updated = [], registered, button, shownMenu;
 const events = {}, bangleEvents = {};
 const display = new Proxy({}, {get: () => () => display});
-const app = {require: name => name === 'k9teleop' ? p : {
-    readJSON: () => ({key: Buffer.from(key).toString('hex')})},
-  Uint8Array, Math, getTime: () => now, g: display, BTN: 1,
+const firmwareModules = {
+  k9teleop: p,
+  Storage: {readJSON: () => ({key: Buffer.from(key).toString('hex')})},
+  heatshrink: {decompress: () => new ArrayBuffer(0)}, // Graphics are stubbed.
+};
+const app = {require: name => {
+    assert.ok(Object.hasOwn(firmwareModules, name), 'Unexpected firmware module: ' + name);
+    return firmwareModules[name];
+  },
+  atob, Uint8Array, Math, getTime: () => now, g: display, BTN: 1,
   NRF: {getSecurityStatus: () => ({connected: secure, encrypted: secure, mitm_protected: secure, bonded: secure}),
     setSecurity: () => {}, setServices: value => {registered = value;},
     updateServices: value => updated.push(value), setAdvertising: () => {},
