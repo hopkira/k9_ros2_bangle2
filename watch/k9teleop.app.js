@@ -26,6 +26,7 @@ var slow_joy_img = {
   var held = false, ready = false, fast = false, forward = 0, right = 0;
   var sequence = 0, lastChallenge = 0, pairingUntil = 0, pin = "", menu = false;
 
+  var diagnostics = {writes: 0, ignored: 0, samples: 0, drags: 0, error: ""};
   function neutral() { held = false; forward = 0; right = 0; }
   function secure() {
     var s = NRF.getSecurityStatus();
@@ -53,8 +54,20 @@ var slow_joy_img = {
     g.fillCircle(87 + right * 0.65, 87 - forward * 0.65, fast ? 20 : 10);
   }
   function respond(event) {
+    diagnostics.writes++;
+    try {
+      handleRequest(event);
+    } catch (error) {
+      diagnostics.error = String(error);
+      throw error;
+    }
+  }
+  function handleRequest(event) {
     var challenge = new Uint8Array(event.data);
-    if (pairingUntil || menu || Bangle.isLocked() || !secure()) return;
+    if (pairingUntil || menu || Bangle.isLocked() || !secure()) {
+      diagnostics.ignored++;
+      return;
+    }
     if (challenge.length === 16) {
       // Expensive application authentication only once per connection.
       if (session) return;
@@ -77,6 +90,7 @@ var slow_joy_img = {
     var services = {}; services[SERVICE] = {};
     services[SERVICE][COMMAND] = {value: value, notify: true};
     NRF.updateServices(services);
+    diagnostics.samples++;
   }
 
   security(false);
@@ -95,6 +109,7 @@ var slow_joy_img = {
   NRF.on("disconnect", function () { session = false; ready = false; lastChallenge = 0; neutral(); draw(); });
   NRF.on("passkey", function (value) { if (pairingUntil) { pin = value; draw(); } });
   function drag(event) {
+    diagnostics.drags++;
     if (!event.b) { neutral(); draw(); return; }
     if (pairingUntil || menu || Bangle.isLocked()) return;
     held = true;
@@ -118,6 +133,14 @@ var slow_joy_img = {
       "Pair for 60s": function () {
         pairingUntil = getTime() + 60; pin = ""; security(true);
         joystickUI();
+      },
+      "Diagnostics": function () {
+        E.showMessage("BLE writes " + diagnostics.writes +
+          "\nIgnored " + diagnostics.ignored +
+          "\nSamples " + diagnostics.samples +
+          "\nTouch events " + diagnostics.drags +
+          "\n" + (diagnostics.error || "No request error"), "Diagnostics");
+        Bangle.setUI({mode: "custom", btn: openMenu});
       },
       "Exit": function () { NRF.disconnect(); load(); }
     });

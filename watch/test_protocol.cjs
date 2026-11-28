@@ -46,7 +46,7 @@ assert.equal(diagonal.forward, -71);
 assert.equal(diagonal.right, 71);
 console.log('Watch protocol: HMAC vector, packet bytes, limits, axes, zero hashes per sample passed');
 // Exercise the actual app with a minimal firmware harness.
-let now = 1, secure = true, locked = false, updated = [], registered, button, shownMenu;
+let now = 1, secure = true, locked = false, updated = [], registered, button, shownMenu, shownMessage;
 const events = {}, bangleEvents = {};
 let joystickColor;
 const display = new Proxy({
@@ -69,7 +69,7 @@ const app = {require: name => {
   Bangle: {setUI: value => {button = value.btn; bangleEvents.drag = value.drag;},
     isLocked: () => locked, setLCDTimeout: () => {}, setLocked: () => {},
     on: (name, fn) => {bangleEvents[name] = fn;}},
-  E: {showMessage: () => {}, showMenu: value => {shownMenu = value;}, on: () => {}},
+  E: {showMessage: value => {shownMessage = value;}, showMenu: value => {shownMenu = value;}, on: () => {}},
   setWatch: fn => {button = fn;}, setInterval: () => {}, load: () => {}};
 vm.runInNewContext(fs.readFileSync(__dirname + '/k9teleop.app.js', 'utf8'), app);
 assert.equal(joystickColor, '#666666');
@@ -100,6 +100,9 @@ const beforeLock = updated.length; write(challenge);
 assert.equal(updated.length, beforeLock);
 locked = false; button(); write(challenge);
 assert.equal(updated.length, beforeLock, 'menu must suppress motion responses');
+shownMenu.Diagnostics();
+assert.match(shownMessage, /BLE writes 8\nIgnored 3\nSamples 3\nTouch events 2/);
+button();
 shownMenu['Pair for 60s'](); write(challenge);
 assert.equal(updated.length, beforeLock, 'pairing mode must suppress motion responses');
 assert.equal(hashes, afterAuth, 'app must not hash on sample requests');
