@@ -24,6 +24,14 @@ class ProtocolTests(unittest.TestCase):
             guard.challenge(0)
         self.assertFalse(guard.accept(bytes(20), 0))
 
+    def test_stale_characteristic_value_can_be_retried(self):
+        stale_nonce = self.guard.begin_auth()
+        nonce = self.guard.begin_auth()
+        self.assertFalse(self.guard.finish_auth(authenticate(KEY, stale_nonce), wait_for_fresh=True))
+        self.assertFalse(self.guard.authenticated)
+        self.assertTrue(self.guard.finish_auth(authenticate(KEY, nonce), wait_for_fresh=True))
+        self.assertFalse(self.guard.finish_auth(authenticate(KEY, nonce), wait_for_fresh=True))
+
     def test_wrong_key_and_old_proof(self):
         nonce = self.guard.begin_auth()
         self.assertFalse(self.guard.finish_auth(authenticate(bytes(32), nonce)))

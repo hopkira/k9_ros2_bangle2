@@ -66,12 +66,13 @@ class Guard:
         self.auth_nonce = secrets.token_bytes(16)
         return self.auth_nonce
 
-    def finish_auth(self, proof):
+    def finish_auth(self, proof, *, wait_for_fresh=False):
         if self.auth_nonce is None:
             return False
         expected = authenticate(self.key, self.auth_nonce)
-        self.auth_nonce = None
         self.authenticated = hmac.compare_digest(proof, expected)
+        if self.authenticated or not wait_for_fresh:
+            self.auth_nonce = None
         return self.authenticated
 
     def expire(self, now):

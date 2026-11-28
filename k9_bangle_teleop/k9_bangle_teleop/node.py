@@ -71,6 +71,15 @@ class BangleTeleop(Node):
             if self.connected:
                 self.guard.accept(bytes(data), time.monotonic())
 
+    async def wait_for_auth(self, client):
+        # A GATT write can be acknowledged before the watch processes its callback.
+        while True:
+            proof = bytes(await client.read_gatt_char(AUTH))
+            with self.lock:
+                if self.guard.finish_auth(proof, wait_for_fresh=True):
+                    return
+            await asyncio.sleep(0.1)
+
     async def receive(self):
         while not self.stopping.is_set():
             try:
@@ -87,11 +96,7 @@ class BangleTeleop(Node):
                         nonce = self.guard.begin_auth()
                     await asyncio.wait_for(
                         client.write_gatt_char(CHALLENGE, nonce, response=True), 3.0)
-                    proof = bytes(await asyncio.wait_for(client.read_gatt_char(AUTH), 3.0))
-                    with self.lock:
-                        verified = self.guard.finish_auth(proof)
-                    if not verified:
-                        raise ValueError("watch authentication failed")
+                    await asyncio.wait_for(self.wait_for_auth(client), 3.0)
                     await client.start_notify(COMMAND, self.notification)
                     while client.is_connected and not self.stopping.is_set():
                         started = time.monotonic()
@@ -102,6 +107,8 @@ class BangleTeleop(Node):
                         await asyncio.sleep(max(0, 0.1 - (time.monotonic() - started)))
             except asyncio.CancelledError:
                 raise
+            except TimeoutError:
+                self.get_logger().warning("BLE operation timed out")
             except Exception as error:
                 self.get_logger().warning("BLE unavailable: " + str(error))
             finally:
