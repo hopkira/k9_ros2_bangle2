@@ -68,8 +68,11 @@ class BangleTeleop(Node):
 
     def notification(self, _characteristic, data):
         with self.lock:
-            if self.connected:
-                self.guard.accept(bytes(data), time.monotonic())
+            return self.connected and self.guard.accept(bytes(data), time.monotonic())
+
+    async def request_sample(self, client, challenge, received):
+        await client.write_gatt_char(CHALLENGE, challenge, response=True)
+        await received.wait()
 
     async def wait_for_auth(self, client):
         # A GATT write can be acknowledged before the watch processes its callback.
@@ -97,13 +100,20 @@ class BangleTeleop(Node):
                     await asyncio.wait_for(
                         client.write_gatt_char(CHALLENGE, nonce, response=True), 3.0)
                     await asyncio.wait_for(self.wait_for_auth(client), 3.0)
-                    await client.start_notify(COMMAND, self.notification)
+                    received = asyncio.Event()
+
+                    def on_sample(characteristic, data):
+                        if self.notification(characteristic, data):
+                            received.set()
+
+                    await client.start_notify(COMMAND, on_sample)
                     while client.is_connected and not self.stopping.is_set():
+                        received.clear()
                         started = time.monotonic()
                         with self.lock:
                             challenge = self.guard.challenge(started)
-                        await asyncio.wait_for(
-                            client.write_gatt_char(CHALLENGE, challenge, response=True), 1.0)
+                        remaining = self.cfg["timeout"] - (time.monotonic() - started)
+                        await asyncio.wait_for(self.request_sample(client, challenge, received), remaining)
                         await asyncio.sleep(max(0, 0.1 - (time.monotonic() - started)))
             except asyncio.CancelledError:
                 raise
