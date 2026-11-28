@@ -26,7 +26,7 @@ var slow_joy_img = {
   var held = false, ready = false, fast = false, forward = 0, right = 0;
   var sequence = 0, lastChallenge = 0, pairingUntil = 0, pin = "", menu = false;
 
-  var diagnostics = {writes: 0, blocked: 0, locked: 0, insecure: 0, security: "", samples: 0, drags: 0, error: ""};
+  var diagnostics = {writes: 0, blocked: 0, locked: 0, insecure: 0, security: "", samples: 0, readyRedraws: 0, drags: 0, error: ""};
   function neutral() { held = false; forward = 0; right = 0; }
   function secure(recordFailure) {
     var s = NRF.getSecurityStatus();
@@ -87,7 +87,8 @@ var slow_joy_img = {
     if (now - lastChallenge >= 0.25) ready = false;
     lastChallenge = now;
     // A held finger after a gap cannot silently rearm the robot.
-    if (!ready && !held) { ready = true; draw(); }
+    var becameReady = !ready && !held;
+    if (becameReady) ready = true;
     if (sequence >= 4294967295) { ready = false; NRF.disconnect(); return; }
     sequence++;
     var value = protocol.packet(challenge, sequence,
@@ -96,6 +97,12 @@ var slow_joy_img = {
     services[SERVICE][COMMAND] = {value: value, notify: true};
     NRF.updateServices(services);
     diagnostics.samples++;
+    if (becameReady) setTimeout(function () {
+      if (ready && !menu) {
+        draw();
+        diagnostics.readyRedraws++;
+      }
+    }, 0);
   }
 
   security(false);

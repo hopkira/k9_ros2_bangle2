@@ -49,6 +49,7 @@ console.log('Watch protocol: HMAC vector, packet bytes, limits, axes, zero hashe
 let now = 1, secure = true, locked = false, updated = [], registered, button, shownMenu, wakes = 0;
 const events = {}, bangleEvents = {};
 const snapshots = [];
+const deferred = [];
 let joystickColor;
 const screenText = [];
 const display = new Proxy({
@@ -77,7 +78,7 @@ const app = {require: name => {
     isLocked: () => locked, setLCDTimeout: () => {}, setLocked: () => {},
     on: (name, fn) => {bangleEvents[name] = fn;}},
   E: {showMessage: () => {}, showMenu: value => {shownMenu = value;}, on: () => {}},
-  setWatch: fn => {button = fn;}, setInterval: () => {}, load: () => {}};
+  setWatch: fn => {button = fn;}, setInterval: () => {}, setTimeout: fn => { deferred.push(fn); }, load: () => {}};
 vm.runInNewContext(fs.readFileSync(__dirname + '/k9teleop.app.js', 'utf8'), app);
 assert.equal(joystickColor, '#666666');
 assert.equal(wakes, 1);
@@ -96,6 +97,9 @@ const afterAuth = hashes;
 write(nonce); // Only one expensive proof per connection.
 assert.equal(hashes, afterAuth);
 write(challenge); // Released sample arms both ends.
+assert.ok(updated.at(-1)[service][commandId]);
+assert.equal(joystickColor, '#666666');
+deferred.shift()();
 assert.equal(joystickColor, '#00ff00');
 bangleEvents.drag({b: 1, x: 87, y: 22});
 now += 0.1; write(challenge);
@@ -124,6 +128,6 @@ events.disconnect(19);
 events.disconnect(19);
 assert.deepEqual(snapshots, [['k9teleop.diag.json', {
   writes: 9, blocked: 2, locked: 1, insecure: 1, security: 'CEMB',
-  samples: 3, drags: 2, error: '', disconnect: 19, freeBlocks: 1234,
+  samples: 3, readyRedraws: 1, drags: 2, error: '', disconnect: 19, freeBlocks: 1234,
 }]]);
 console.log('Watch app: secure GATT, session-only hashing, release, lock, menu, pairing gates passed');
