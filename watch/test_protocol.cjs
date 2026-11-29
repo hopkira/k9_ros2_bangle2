@@ -50,16 +50,17 @@ let now = 1, secure = true, locked = false, updated = [], registered, button, sh
 const events = {}, bangleEvents = {};
 const snapshots = [];
 const deferred = [];
+let timer;
 let joystickColor;
-const screenText = [];
 const display = new Proxy({
   setColor: color => { joystickColor = color; return display; },
-  drawString: value => { screenText.push(value); return display; },
 }, {get: (target, key) => target[key] || (() => display)});
 const firmwareModules = {
   k9teleop: p,
   Storage: {
-    readJSON: () => ({key: Buffer.from(key).toString('hex')}),
+    readJSON: name => name === 'k9teleop.key.json'
+      ? {key: Buffer.from(key).toString('hex')}
+      : snapshots.at(-1)?.[1],
     writeJSON: (name, value) => { snapshots.push([name, JSON.parse(JSON.stringify(value))]); },
   },
   heatshrink: {decompress: () => new ArrayBuffer(0)}, // Graphics are stubbed.
@@ -78,7 +79,7 @@ const app = {require: name => {
     isLocked: () => locked, setLCDTimeout: () => {}, setLocked: () => {},
     on: (name, fn) => {bangleEvents[name] = fn;}},
   E: {showMessage: () => {}, showMenu: value => {shownMenu = value;}, on: () => {}},
-  setWatch: fn => {button = fn;}, setInterval: () => {}, setTimeout: fn => { deferred.push(fn); }, load: () => {}};
+  setWatch: fn => {button = fn;}, setInterval: fn => {timer = fn;}, setTimeout: fn => { deferred.push(fn); }, load: () => {}};
 vm.runInNewContext(fs.readFileSync(__dirname + '/k9teleop.app.js', 'utf8'), app);
 assert.equal(joystickColor, '#666666');
 assert.equal(wakes, 1);
@@ -88,7 +89,7 @@ const commandId = service.replace('0001', '0003');
 const authId = service.replace('0001', '0004');
 assert.equal(registered[service][challengeId].security.write.lesc, true);
 assert.equal(registered[service][commandId].security.read.lesc, true);
-const write = data => registered[service][challengeId].onWrite({data: data.buffer});
+const write = (data, timing) => registered[service][challengeId].onWrite({data: data.buffer, ...timing});
 events.connect(); secure = false; write(nonce);
 assert.equal(updated.length, 0);
 secure = true; write(nonce);
@@ -112,14 +113,13 @@ const beforeLock = updated.length; write(challenge);
 assert.equal(updated.length, beforeLock);
 locked = false; button(); write(challenge);
 assert.equal(updated.length, beforeLock, 'menu must suppress motion responses');
-shownMenu.Diagnostics();
-assert.deepEqual(screenText.slice(-7), [
-  'Diagnostics', 'BLE writes 8', 'Menu 1  Locked 1', 'Insecure 1  Missing CEMB',
-  'Samples 3  Touch 2', 'No request error', 'Button: back',
+assert.deepEqual(Object.keys(shownMenu).slice(4, -1), [
+  'Diagnostics', 'BLE writes 7', 'Samples 3', 'Menu 0  Locked 1',
+  'Insecure 1  CEMB', 'Timer age 0 ms', 'Max timer gap 0 ms', 'No request error',
 ]);
-assert.equal(shownMenu, undefined);
+assert.deepEqual(Object.keys(shownMenu.Diagnostics), []);
+shownMenu['< Back']();
 button();
-assert.equal(shownMenu[''].title, 'K9 Joystick');
 shownMenu['Pair for 60s'](); write(challenge);
 assert.equal(wakes, 2);
 assert.equal(updated.length, beforeLock, 'pairing mode must suppress motion responses');
@@ -130,4 +130,29 @@ assert.deepEqual(snapshots, [['k9teleop.diag.json', {
   writes: 9, blocked: 2, locked: 1, insecure: 1, security: 'CEMB',
   samples: 3, readyRedraws: 1, drags: 2, error: '', disconnect: 19, freeBlocks: 1234,
 }]]);
+vm.runInNewContext(fs.readFileSync(__dirname + '/k9teleop.app.js', 'utf8'), app);
+button();
+assert.deepEqual(Object.keys(shownMenu).slice(4, 7), [
+  'Last disconnect', 'BLE writes 9', 'Samples 3',
+]);
+events.connect();
+shownMenu['< Back']();
+write(nonce);
+write(challenge);
+now += 0.1; timer();
+now += 4.9;
+secure = false;
+write(challenge, {receivedAt: now - 4.8, queuedAt: now - 0.2});
+button();
+assert.ok(Object.hasOwn(shownMenu, 'Reject after 5000 ms'));
+assert.ok(Object.hasOwn(shownMenu, 'BLE queue 4600 ms'));
+assert.ok(Object.hasOwn(shownMenu, 'JS dispatch 200 ms'));
+assert.ok(Object.hasOwn(shownMenu, 'App checks 0 ms'));
+assert.ok(Object.hasOwn(shownMenu, 'Timer age 4900 ms'));
+assert.ok(Object.hasOwn(shownMenu, 'Max timer gap 100 ms'));
+shownMenu['< Back']();
+now += 0.01;
+events.disconnect(19);
+button();
+assert.ok(Object.hasOwn(shownMenu, 'Reject vs drop -10 ms'));
 console.log('Watch app: secure GATT, session-only hashing, release, lock, menu, pairing gates passed');

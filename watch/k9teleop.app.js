@@ -26,6 +26,9 @@ var slow_joy_img = {
   var held = false, ready = false, fast = false, forward = 0, right = 0;
   var sequence = 0, lastChallenge = 0, pairingUntil = 0, pin = "", menu = false;
 
+  var lastSampleAt, lastRejectedAt, lastDisconnectAt, lastRejectionDelay;
+  var rejectedQueueMs, rejectedDispatchMs, rejectedGuardMs;
+  var lastTimerAt, maxTimerGapMs = 0, rejectTimerAgeMs, rejectTimerGapMs;
   var diagnostics = {writes: 0, blocked: 0, locked: 0, insecure: 0, security: "", samples: 0, readyRedraws: 0, drags: 0, error: ""};
   function neutral() { held = false; forward = 0; right = 0; }
   function secure(recordFailure) {
@@ -60,19 +63,35 @@ var slow_joy_img = {
     g.fillCircle(87 + right * 0.65, 87 - forward * 0.65, fast ? 20 : 10);
   }
   function respond(event) {
+    var enteredAt = getTime();
     diagnostics.writes++;
     try {
-      handleRequest(event);
+      handleRequest(event, enteredAt);
     } catch (error) {
       diagnostics.error = String(error);
       throw error;
     }
   }
-  function handleRequest(event) {
+  function handleRequest(event, enteredAt) {
     var challenge = new Uint8Array(event.data);
     if (pairingUntil || menu) { diagnostics.blocked++; return; }
     if (Bangle.isLocked()) { diagnostics.locked++; return; }
-    if (!secure(true)) { diagnostics.insecure++; return; }
+    if (!secure(true)) {
+      diagnostics.insecure++;
+      lastRejectedAt = getTime();
+      if (lastTimerAt !== undefined) {
+        rejectTimerAgeMs = Math.round(1000 * (enteredAt - lastTimerAt));
+        rejectTimerGapMs = maxTimerGapMs;
+      }
+      if (typeof event.receivedAt === "number" && typeof event.queuedAt === "number") {
+        rejectedQueueMs = Math.round(1000 * (event.queuedAt - event.receivedAt));
+        rejectedDispatchMs = Math.round(1000 * (enteredAt - event.queuedAt));
+        rejectedGuardMs = Math.round(1000 * (lastRejectedAt - enteredAt));
+      }
+      lastRejectionDelay = lastSampleAt === undefined
+        ? undefined : Math.round(1000 * (lastRejectedAt - lastSampleAt));
+      return;
+    }
     if (challenge.length === 16) {
       // Expensive application authentication only once per connection.
       if (session) return;
@@ -97,6 +116,7 @@ var slow_joy_img = {
     services[SERVICE][COMMAND] = {value: value, notify: true};
     NRF.updateServices(services);
     diagnostics.samples++;
+    lastSampleAt = now;
     if (becameReady) setTimeout(function () {
       if (ready && !menu) {
         draw();
@@ -119,9 +139,18 @@ var slow_joy_img = {
     discoverable: true, connectable: true});
   // setAdvertising configures the payload but does not wake sleeping Bluetooth.
   NRF.wake();
-  NRF.on("connect", function () { session = false; sequence = 0; ready = false; lastChallenge = 0; draw(); });
+  NRF.on("connect", function () {
+    session = false; sequence = 0; ready = false; lastChallenge = 0;
+    lastSampleAt = lastRejectedAt = lastDisconnectAt = lastRejectionDelay = undefined;
+    rejectedQueueMs = rejectedDispatchMs = rejectedGuardMs = undefined;
+    lastTimerAt = getTime();
+    maxTimerGapMs = 0;
+    rejectTimerAgeMs = rejectTimerGapMs = undefined;
+    draw();
+  });
   var capturedDisconnect = false;
   NRF.on("disconnect", function (reason) {
+    lastDisconnectAt = getTime();
     session = false; ready = false; lastChallenge = 0; neutral();
     if (!capturedDisconnect && diagnostics.writes) {
       capturedDisconnect = true;
@@ -154,7 +183,9 @@ var slow_joy_img = {
   // Use an explicit menu instead of a double-tap that can occur while dragging.
   function openMenu() {
     neutral(); ready = false; menu = true;
-    E.showMenu({
+    var saved = !diagnostics.writes && require("Storage").readJSON("k9teleop.diag.json", true);
+    var counters = saved && saved.writes ? saved : diagnostics;
+    var items = {
       "": {title: "K9 Joystick"},
       "< Back": joystickUI,
       "Free movement": {value: fast, onchange: function (v) { fast = v; }},
@@ -162,28 +193,34 @@ var slow_joy_img = {
         pairingUntil = getTime() + 60; pin = ""; security(true);
         NRF.wake();
         joystickUI();
-      },
-      "Diagnostics": function () {
-        var lines = [
-          "BLE writes " + diagnostics.writes,
-          "Menu " + diagnostics.blocked + "  Locked " + diagnostics.locked,
-          "Insecure " + diagnostics.insecure + "  Missing " + (diagnostics.security || "-"),
-          "Samples " + diagnostics.samples + "  Touch " + diagnostics.drags
-        ];
-        var error = diagnostics.error || "No request error";
-        E.showMenu();
-        Bangle.setUI({mode: "custom", btn: openMenu});
-        g.reset().clear();
-        g.setFont("6x8", 2).setFontAlign(0, -1).drawString("Diagnostics", 88, 7);
-        g.setFont("6x8", 1).setFontAlign(-1, -1);
-        for (var i = 0; i < lines.length; i++) g.drawString(lines[i], 8, 37 + i * 16);
-        g.drawString(error.substr(0, 26), 8, 105);
-        if (error.length > 26) g.drawString(error.substr(26, 26), 8, 118);
-        g.drawString("Button: back", 8, 156);
-        g.flip();
-      },
-      "Exit": function () { NRF.disconnect(); load(); }
-    });
+      }
+    };
+    items[counters === diagnostics ? "Diagnostics" : "Last disconnect"] = {};
+    items["BLE writes " + counters.writes] = {};
+    items["Samples " + counters.samples] = {};
+    items["Menu " + counters.blocked + "  Locked " + counters.locked] = {};
+    items["Insecure " + counters.insecure + "  " + (counters.security || "-")] = {};
+    if (counters === diagnostics && lastRejectedAt !== undefined) {
+      if (lastRejectionDelay !== undefined) {
+        items["Reject after " + lastRejectionDelay + " ms"] = {};
+      }
+      if (lastDisconnectAt !== undefined) {
+        var offset = Math.round(1000 * (lastRejectedAt - lastDisconnectAt));
+        items["Reject vs drop " + offset + " ms"] = {};
+      }
+    }
+    if (counters === diagnostics && rejectedQueueMs !== undefined) {
+      items["BLE queue " + rejectedQueueMs + " ms"] = {};
+      items["JS dispatch " + rejectedDispatchMs + " ms"] = {};
+      items["App checks " + rejectedGuardMs + " ms"] = {};
+    }
+    if (counters === diagnostics && rejectTimerAgeMs !== undefined) {
+      items["Timer age " + rejectTimerAgeMs + " ms"] = {};
+      items["Max timer gap " + rejectTimerGapMs + " ms"] = {};
+    }
+    items[counters.error ? "Error: " + counters.error.substr(0, 32) : "No request error"] = {};
+    items["Exit"] = function () { NRF.disconnect(); load(); };
+    E.showMenu(items);
   }
   Bangle.setLCDTimeout(0);
   Bangle.setLocked(false);
@@ -193,6 +230,10 @@ var slow_joy_img = {
   E.on("kill", function () { neutral(); ready = false; security(false); NRF.disconnect(); });
   setInterval(function () {
     var now = getTime();
+    if (lastTimerAt !== undefined) {
+      maxTimerGapMs = Math.max(maxTimerGapMs, Math.round(1000 * (now - lastTimerAt)));
+    }
+    lastTimerAt = now;
     if (pairingUntil && now >= pairingUntil) {
       pairingUntil = 0; pin = ""; security(false); ready = false;
       NRF.disconnect();
