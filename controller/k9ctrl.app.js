@@ -31,7 +31,7 @@
     security:{write:{lesc:true, mitm:true}}, onWrite:update};
   services[service][action] = {value:new Uint8Array(5), maxLen:5, readable:true,
     security:{read:{lesc:true, mitm:true}}};
-  NRF.setSecurity({lesc:true, mitm:true, bond:true, pair:false, encryptUart:true});
+  NRF.setSecurity({display:true, keyboard:false, lesc:true, mitm:true, bond:true, pair:false, encryptUart:true});
   NRF.setServices(services,{uart:false});
   NRF.setAdvertising({}, {name:"K9 Controller",connectable:true,discoverable:true});
   NRF.wake();
