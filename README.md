@@ -29,3 +29,21 @@ module, test tools and hardware results.
 The [original watch app](watch/k9teleop.app.js) and
 [ROS package](k9_bangle_teleop) implement the earlier challenge-response
 protocol. Its [bring-up guide](docs/BANGLE_TELEOP.md) covers key provisioning and pairing.
+
+## Launch the notification receiver on the Jetson
+
+With the bonded watch running the notification joystick, use:
+
+```bash
+source /opt/ros/jazzy/setup.bash
+source ~/k9_ws/install/local_setup.bash
+export ROS_DOMAIN_ID=9
+ros2 launch k9_bangle_teleop notification.launch.py
+```
+
+The persistent receiver publishes `geometry_msgs/msg/TwistStamped` to
+`/k9/teleop/cmd_vel` and `std_msgs/msg/Bool` to `/bangle_teleop/stop`.
+It retries the configured watch after disconnect and requires neutral to
+rearm after a stale link. Override the address with `watch_address:=...`.
+Install the package dependencies (including python3-bleak) and build with
+`colcon build --packages-select k9_bangle_teleop` on a new Jetson checkout.
