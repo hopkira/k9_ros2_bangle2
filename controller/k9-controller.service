@@ -1,0 +1,10 @@
+[Unit]
+Description=K9 Bangle controller
+
+[Service]
+ExecStart=/usr/bin/python3 %h/.local/share/k9-controller/controller.py
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target
