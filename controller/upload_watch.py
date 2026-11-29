@@ -11,7 +11,7 @@ parser.add_argument("app", type=Path)
 args = parser.parse_args()
 source = args.app.read_bytes()
 target = args.app.name
-if target not in ("k9ctrl.app.js", "k9ctrl.info"):
+if target not in ("k9ctrl.app.js", "k9ctrl.img", "k9ctrl.info"):
     parser.error("Expected a K9 Controller watch file")
 crc = zlib.crc32(source)
 

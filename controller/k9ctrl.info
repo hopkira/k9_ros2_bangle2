@@ -1,1 +1,1 @@
-{"id":"k9ctrl","name":"K9 Controller","type":"app","src":"k9ctrl.app.js","version":"0.01","files":"k9ctrl.app.js,k9ctrl.info"}
+{"id":"k9ctrl","name":"K9 Controller","type":"app","src":"k9ctrl.app.js","version":"0.02","files":"k9ctrl.app.js,k9ctrl.img,k9ctrl.info","icon":"k9ctrl.img"}

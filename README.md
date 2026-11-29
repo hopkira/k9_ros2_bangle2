@@ -65,6 +65,8 @@ Jetson launch and the Pi launch over SSH. The bridge runs independently of ROS.
 | Tap for OFF | Both launch processes are present. Tap once to see the confirmation, then tap again to request Linux shutdown on both computers. |
 | Check K9 logs | Check the Jetson bridge journal and connectivity to the Pi. |
 
+The launcher uses a power icon. On the controller screen, tap the round power button. Grey means disconnected, busy, or shutdown queued. Red means at least one launch needs starting. Green means both launches are running.
+
 Press the watch button to leave the app. The controller recognizes the normal
 `ros2 launch k9_system_pkg k9.launch.py platform:=pi` and `platform:=jetson`
 processes under the robot account, including manually started launches. Its
@@ -114,6 +116,7 @@ available, run these from the Jetson's repository `controller` directory:
 
 ```bash
 python3 upload_watch.py k9ctrl.app.js
+python3 upload_watch.py k9ctrl.img
 python3 upload_watch.py k9ctrl.info
 ```
 
